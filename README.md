@@ -11,3 +11,8 @@ Aplicación web estática para administrar ingresos, gastos, gastos fijos y deud
 La página y el código pueden ser públicos; no subas respaldos JSON ni información financiera al repositorio. Los datos del navegador pueden perderse si se borran los datos del sitio; no se sincronizan automáticamente con otro dispositivo. El cálculo de deudas es una estimación: aplica tasa efectiva mensual fija al saldo, sin seguros, comisiones ni compras nuevas. Los pagos registrados requieren indicar el abono real a capital del extracto.
 
 Para probar localmente, ejecuta `python -m http.server 8000` en esta carpeta y abre http://localhost:8000.
+
+
+## Cuentas por cobrar
+
+La pestaña **Por cobrar** permite registrar personas que te deben dinero, sus abonos y el saldo pendiente. Los abonos son independientes: no se suman a Ingresos ni se crean como Movimientos. Cada abono o estado de cuenta puede copiarse, compartirse, enviarse por WhatsApp o prepararse para correo.
