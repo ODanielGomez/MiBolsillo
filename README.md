@@ -16,3 +16,7 @@ Para probar localmente, ejecuta `python -m http.server 8000` en esta carpeta y a
 ## Cuentas por cobrar
 
 La pestaña **Por cobrar** permite registrar personas que te deben dinero, sus abonos y el saldo pendiente. Los abonos son independientes: no se suman a Ingresos ni se crean como Movimientos. Cada abono o estado de cuenta puede copiarse, compartirse, enviarse por WhatsApp o prepararse para correo.
+
+## Cuentas por pagar
+
+La pestaña **Por pagar** sirve para deudas con personas: registra el total acordado, cada abono realizado y el saldo pendiente. Funciona de forma independiente, sin crear gastos ni movimientos. También genera comprobantes y estados de cuenta para compartir por WhatsApp o correo.
