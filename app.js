@@ -1,6 +1,6 @@
 'use strict';
 const KEY='mi-bolsillo-v1';
-const defaults=()=>({categories:['Comida','Transporte','Hogar','Salud','Compras','Entretenimiento','Servicios','Otros'],moves:[],fixed:[],debts:[],receivables:[],payables:[],currency:'COP',budget:0,incomeSources:[]});
+const defaults=()=>({categories:['Comida','Transporte','Hogar','Salud','Compras','Entretenimiento','Servicios','Otros'],moves:[],fixed:[],debts:[],receivables:[],payables:[],currency:'COP',budget:0,incomeSources:[],profileName:''});
 var cloudStatus='Conexión no iniciada',cloudReady=false,cloudDirty=false,cloudTimer=null,cloudWriting=false,cloudRevision=0,cloudUid='',cloudRef=null,cloudApi=null,cloudAuth=null,cloudBlocked=false,cloudSerial=0,cloudUnsubscribe=null;const CLOUD_META='mi-bolsillo-cloud-meta-v1';
 let data;try{data={...defaults(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{data=defaults()}
 let page='home';let month=new Date().toLocaleDateString('en-CA').slice(0,7);const icons={Comida:'🍔',Transporte:'🚌',Hogar:'🏠',Salud:'💚',Compras:'🛍️',Entretenimiento:'🎬',Servicios:'💡',Otros:'✦'};
@@ -221,7 +221,12 @@ if(!data.imageFixedDefaultsAdded){let presets={'Gastos hogar':['Agua','Luz','Gas
 
 if(!data.savingsSourceSetup){data.savingsSourceIds=data.savingsSourceIds||[];for(let a of (data.incomeSources||[])){if(a.name.trim().toLowerCase()==='domicilios'){a.bucket='savings';if(!data.savingsSourceIds.includes(a.id))data.savingsSourceIds.push(a.id)}}data.savingsSourceSetup=true;save()}
 if(data.salaryAmount&&!data.salarySourceMigrated){data.incomeSources=data.incomeSources||[];let oldName=(data.salaryName||'Salario mensual').trim(),simple=n=>n.toLowerCase().replace(/\s+mensual$/,'').trim();if(!data.incomeSources.some(x=>simple(x.name)===simple(oldName))){data.incomeSources.push({id:id(),name:oldName,kind:'fixed',frequency:'monthly',amount:num(data.salaryAmount)})}data.salarySourceMigrated=true;save()}
+function applyProfileGreeting(){if(page==='home'&&data.profileName)document.querySelector('#title').textContent='Hola, '+data.profileName+' 👋'}
+function saveWelcome(e){e.preventDefault();let name=new FormData(e.target).get('name').trim();if(!name)return;data.profileName=name;save();document.querySelector('#welcome').classList.add('hidden');render();applyProfileGreeting()}
+function setupWelcome(){let style=document.createElement('style');style.textContent='.welcome{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#181b3d 0%,#38326f 55%,#087a4b 140%)}.welcome.hidden{display:none}.welcome-card{width:min(440px,100%);padding:38px;border-radius:24px;background:#fff;box-shadow:0 25px 70px #10112a77}.welcome-mark{display:grid;place-items:center;width:58px;height:58px;margin-bottom:22px;border-radius:18px;color:#fff;background:#087a4b;font-size:28px}.welcome-card h1{margin:7px 0 9px}.welcome-card>p:not(.eyebrow){color:#777b94;line-height:1.55;margin-bottom:24px}.welcome-card .primary{width:100%;margin-top:4px}';document.head.appendChild(style);if(data.profileName)document.querySelector('#welcome').classList.add('hidden')}
+setupWelcome();
 render();
+applyProfileGreeting();
 
 
 const firebaseConfig={apiKey:"AIzaSyCLSr45VDPj5YEU0WzJo7_bl3yTIXozwWU",authDomain:"mibolsillo-1b1f9.firebaseapp.com",projectId:"mibolsillo-1b1f9",storageBucket:"mibolsillo-1b1f9.firebasestorage.app",messagingSenderId:"170071528203",appId:"1:170071528203:web:636c0ef3688e108df2080e"};
