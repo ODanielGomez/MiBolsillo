@@ -42,21 +42,11 @@ function saveAccount(e,kind){
 window.savePayable=e=>saveAccount(e,'payable');
 window.saveReceivable=e=>saveAccount(e,'receivable');
 
-function whatsappUrl(phone,text){
-  let digits=String(phone||'').replace(/\D/g,'');
-  if(digits.startsWith('00'))digits=digits.slice(2);
-  if(digits.length===10)digits='57'+digits;
-  return digits
-    ? 'https://wa.me/'+digits+'?text='+encodeURIComponent(text)
-    : 'https://api.whatsapp.com/send?text='+encodeURIComponent(text);
-}
-
+// Estos botones usan el compartido nativo del dispositivo para adjuntar el PNG.
 window.sendPayableWhatsApp=(pid,paymentId)=>{
-  const details=payableReceiptData(pid,paymentId);
-  window.open(whatsappUrl(details.p.phone,details.text),'_blank','noopener');
+  shareAccountImage(payableImageDetails(pid,paymentId),'mi-bolsillo-por-pagar');
 };
 
 window.sendWhatsApp=(rid,paymentId)=>{
-  const details=receiptData(rid,paymentId);
-  window.open(whatsappUrl(details.r.phone,details.text),'_blank','noopener');
+  shareAccountImage(receivableImageDetails(rid,paymentId),'mi-bolsillo-por-cobrar');
 };
