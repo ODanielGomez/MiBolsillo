@@ -27,7 +27,21 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Instalar SDK de Android
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: |
+          sdk_dir="$RUNNER_TEMP/mibolsillo-sdk"
+          mkdir -p "$sdk_dir/build-tools" "$sdk_dir/platforms"
+          cd "$sdk_dir"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/build-tools_r35_linux.zip -o build-tools.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            https://dl.google.com/android/repository/platform-35_r02.zip -o platform.zip
+          printf '%s\n' \
+            '2cfaa0bbb2336e9ec18ed3ecea84fa2e2af607bc  build-tools.zip' \
+            '0bb560a90a7a2cbd0dd8348224d518b638fe7949  platform.zip' | sha1sum -c -
+          unzip -q build-tools.zip -d build-tools
+          mv build-tools/android-15 build-tools/35.0.0
+          unzip -q platform.zip -d platforms
+          printf 'ANDROID_HOME=%s\n' "$sdk_dir" >> "$GITHUB_ENV"
       - name: Compilar, firmar y verificar APK
         env:
           MIBOLSILLO_KEYSTORE_BASE64: ${{ secrets.MIBOLSILLO_KEYSTORE_BASE64 }}
