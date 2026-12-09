@@ -1,0 +1,41 @@
+name: Compilar APK de Mi Bolsillo
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/android.yml
+      - android/**
+      - index.html
+      - app.js
+      - account-form-fix.js
+      - manifest.webmanifest
+      - '*.css'
+      - assets/**
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Instalar SDK de Android
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compilar, firmar y verificar APK
+        env:
+          MIBOLSILLO_KEYSTORE_BASE64: ${{ secrets.MIBOLSILLO_KEYSTORE_BASE64 }}
+          MIBOLSILLO_KEYSTORE_PASSWORD: ${{ secrets.MIBOLSILLO_KEYSTORE_PASSWORD }}
+        run: bash android/build.sh
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiBolsillo-APK
+          path: android/build/MiBolsillo.apk
+          if-no-files-found: error
