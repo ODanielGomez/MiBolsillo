@@ -340,3 +340,58 @@ function removeReceivablePayment(rid,pid){
 (function(){
   let style=document.createElement('style');style.textContent='.payment-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.payment-actions .tiny{white-space:nowrap}@media(max-width:800px){.payment-row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px 12px;align-items:center}.payment-row .row-info{grid-column:2;grid-row:1}.payment-row .value{grid-column:2;grid-row:2;justify-self:start}.payment-row .payment-actions{grid-column:2;grid-row:3;justify-self:start;justify-content:flex-start}.payment-row .icon{grid-column:1;grid-row:1 / span 3}}';document.head.appendChild(style)
 })();
+
+
+/* Trazabilidad de movimientos: altas, cambios y eliminaciones. */
+function moveSummary(x){return {nombre:x.name||x.category||'Movimiento',tipo:x.type,valor:num(x.amount),fecha:x.date,categoria:x.category||'',origen:x.sourceName||''}}
+function addMoveTrace(action,move,before){
+  data.moveTrace=Array.isArray(data.moveTrace)?data.moveTrace:[];
+  data.moveTrace.unshift({id:id(),kind:'move',moveId:move.id,action,at:new Date().toISOString(),before:before?moveSummary(before):null,after:moveSummary(move)});
+  if(data.moveTrace.length>500)data.moveTrace.length=500;
+}
+function traceDate(value){return new Date(value).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'})}
+function moveRow(x){
+  return `<div class="row"><div class="icon">${x.type==='income'?'💰':catIcon(x.category)}</div><div class="row-info"><strong>${esc(x.name||x.category)}</strong><small>${esc(x.category)} · ${dateLabel(x.date)}${x.period&&x.period!==x.date.slice(0,7)?' · Mes asociado '+esc(x.period):''}${x.fixedId?' · gasto fijo':''} · ${esc(x.sourceName||'Sin asignar')}</small></div><span class="value ${x.type==='income'?'in':'out'}">${x.type==='income'?'+':'−'} ${money(x.amount)}</span><button class="tiny" onclick="viewMoveTrace('${x.id}')" aria-label="Ver trazabilidad">⌕</button><button class="tiny" onclick="openMove('${x.type}','${x.id}')" aria-label="Editar">✎</button><button class="tiny danger" onclick="removeMove('${x.id}')" aria-label="Eliminar">✕</button></div>`
+}
+function viewMoveTrace(mid){
+  const move=data.moves.find(x=>x.id===mid),events=(data.moveTrace||[]).filter(x=>x.moveId===mid);
+  if(!move)return;
+  const eventRows=events.length?events.map(e=>`<div class="trace-row"><strong>${esc(e.action)}</strong><small>${traceDate(e.at)}</small>${e.before?`<span>Antes: ${esc(e.before.nombre)} · ${money(e.before.valor)} · ${dateLabel(e.before.fecha)}</span>`:''}<span>Después: ${esc(e.after.nombre)} · ${money(e.after.valor)} · ${dateLabel(e.after.fecha)}</span></div>`).join(''):'<p class="muted">Este movimiento fue creado antes de activar la trazabilidad. Desde ahora se registrarán sus cambios.</p>';
+  modal('Trazabilidad del movimiento',`<div class="notice"><strong>${esc(move.name||move.category)}</strong><br>${move.type==='income'?'Ingreso':'Gasto'} actual: ${money(move.amount)} · ${dateLabel(move.date)}</div><div class="trace-list">${eventRows}</div><div class="form-actions"><button type="button" class="tiny" onclick="closeModal()">Cerrar</button></div>`,'return false')
+}
+function openMoveTrace(){
+  const events=data.moveTrace||[];
+  const rows=events.length?events.map(e=>`<div class="trace-row"><strong>${esc(e.action)} · ${esc(e.after.nombre)}</strong><small>${traceDate(e.at)}</small><span>${money(e.after.valor)} · ${dateLabel(e.after.fecha)}</span></div>`).join(''):'<p class="muted">Aún no hay cambios registrados desde la activación de la trazabilidad.</p>';
+  modal('Trazabilidad de movimientos',`<p class="muted">Se guardan las creaciones, ediciones y eliminaciones realizadas desde ahora.</p><div class="trace-list">${rows}</div><div class="form-actions"><button type="button" class="tiny" onclick="closeModal()">Cerrar</button></div>`,'return false')
+}
+function saveMove(e){
+  e.preventDefault();let f=new FormData(e.target),mid=f.get('id'),old=data.moves.find(x=>x.id===mid),v=Object.fromEntries(f);
+  if(cash(v.amount)<=0)return alert('Ingresa un valor mayor que cero.');
+  if(v.type==='expense'&&!v.fixedId)return alert('Selecciona un concepto antes de guardar el gasto.');
+  if(v.linkDebtId)return recordLinkedExpense(v);
+  if(v.type==='expense'&&!v.category){alert('Agrega primero una categoría en Ajustes.');return}
+  let concept=v.type==='expense'&&v.fixedId?(data.fixed||[]).find(x=>x.id===v.fixedId):null;
+  if(v.type==='expense'&&v.fixedId&&!concept&&v.fixedId!==old?.fixedId)return alert('El concepto seleccionado ya no existe.');
+  if(concept)v.category=concept.category;if(v.type!=='expense'||!v.period)delete v.period;
+  v.sourceName=sourceNameFor(v.sourceId,old?.sourceName);
+  let updated={...old,...v,amount:cash(v.amount)};if(!v.fixedId||v.type!=='expense')delete updated.fixedId;if(!v.period)delete updated.period;
+  if(mid){data.moves=data.moves.map(x=>x.id===mid?updated:x);addMoveTrace('Modificado',updated,old)}
+  else {updated={...updated,id:id()};data.moves=[...data.moves,updated];addMoveTrace('Creado',updated)}
+  save();closeModal();render()
+}
+function removeMove(mid){
+  const move=data.moves.find(x=>x.id===mid);
+  if(move?.debtDetailed)return alert('Este pago tiene desglose de deuda y no puede eliminarse desde Movimientos.');
+  if(move&&confirm('¿Eliminar este movimiento? Esta acción quedará registrada en la trazabilidad.')){addMoveTrace('Eliminado',move,move);data.moves=data.moves.filter(x=>x.id!==mid);save();render()}
+}
+const renderWithTrace=render;
+render=function(){
+  renderWithTrace();
+  if(page==='moves'&&!document.querySelector('#traceButton')){
+    const toolbar=document.querySelector('#content .toolbar');
+    if(toolbar){const button=document.createElement('button');button.id='traceButton';button.className='tiny';button.type='button';button.textContent='⌕ Trazabilidad';button.onclick=openMoveTrace;toolbar.appendChild(button)}
+  }
+};
+(function(){
+  const style=document.createElement('style');style.textContent='.trace-list{display:grid;gap:9px;max-height:48vh;overflow:auto;margin-top:14px}.trace-row{display:grid;gap:3px;padding:11px 12px;border:1px solid #dcece2;border-radius:10px;background:#f8fcf9}.trace-row small{color:#667d70}.trace-row span{font-size:13px;color:#315b45}';document.head.appendChild(style)
+})();
