@@ -395,3 +395,38 @@ render=function(){
 (function(){
   const style=document.createElement('style');style.textContent='.trace-list{display:grid;gap:9px;max-height:48vh;overflow:auto;margin-top:14px}.trace-row{display:grid;gap:3px;padding:11px 12px;border:1px solid #dcece2;border-radius:10px;background:#f8fcf9}.trace-row small{color:#667d70}.trace-row span{font-size:13px;color:#315b45}';document.head.appendChild(style)
 })();
+
+
+/* Acciones de abonos en cuentas por pagar. */
+function payablePaymentAction(action,pid,paymentId){
+  if(action==='receipt'){closeModal();openPayableReceipt(pid,paymentId);return}
+  if(action==='edit'){closeModal();editPayablePayment(pid,paymentId);return}
+  if(action==='delete')removePayablePayment(pid,paymentId)
+}
+function openPayablePayment(pid){
+  const p=data.payables.find(x=>x.id===pid),balance=payableBalance(p);
+  modal('Registrar abono',`<input type="hidden" name="id" value="${esc(pid)}"><div class="notice"><strong>${esc(p.name)}</strong><br>Saldo pendiente: ${money(balance)}<br><small>Este abono se guarda solo en Por pagar; no modifica gastos ni movimientos.</small></div><div class="form-grid"><label>Valor del abono<input name="amount" type="text" inputmode="decimal" data-money="true" required placeholder="Ej. 400.000"></label><label>Fecha<input name="date" type="date" required value="${today()}"></label></div><label>Nota <small class="muted">(opcional)</small><input name="note" maxlength="120" placeholder="Ej. Transferencia Nequi"></label>${buttons}`,'savePayablePayment(event)')
+}
+function savePayablePayment(e){
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),p=data.payables.find(x=>x.id===v.id),amount=cash(v.amount);
+  if(amount<=0||amount>payableBalance(p))return alert('El abono no puede superar el saldo pendiente.');
+  const payment={id:id(),amount,date:v.date,note:v.note||''};p.payments=[...(p.payments||[]),payment];save();closeModal();render();openPayableReceipt(p.id,payment.id)
+}
+function openPayableDetail(pid){
+  const p=data.payables.find(x=>x.id===pid),payments=(p.payments||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
+  const rows=payments.length?payments.map(x=>`<div class="row payment-row"><div class="icon">✓</div><div class="row-info"><strong>Abono realizado</strong><small>${dateLabel(x.date)}${x.note?' · '+esc(x.note):''}</small></div><span class="value out">− ${money(x.amount)}</span><div class="payment-actions"><button type="button" class="tiny" onclick="payablePaymentAction('receipt','${p.id}','${x.id}')">Comprobante</button><button type="button" class="tiny" onclick="payablePaymentAction('edit','${p.id}','${x.id}')">Editar</button><button type="button" class="tiny danger" onclick="payablePaymentAction('delete','${p.id}','${x.id}')">Eliminar</button></div></div>`).join(''):empty('Aún no hay abonos registrados.');
+  modal('Historial · '+esc(p.name),`<div class="notice">Total acordado: <strong>${money(p.amount)}</strong><br>Saldo pendiente: <strong>${money(payableBalance(p))}</strong></div>${rows}<div class="form-actions"><button type="button" class="tiny" onclick="closeModal()">Cerrar</button><button type="button" class="secondary" onclick="payablePaymentAction('receipt','${p.id}','')">Estado de cuenta</button></div>`,'return false')
+}
+function editPayablePayment(pid,paymentId){
+  const p=data.payables.find(x=>x.id===pid),payment=(p?.payments||[]).find(x=>x.id===paymentId);if(!payment)return;
+  modal('Editar abono',`<input type="hidden" name="pid" value="${esc(pid)}"><input type="hidden" name="paymentId" value="${esc(paymentId)}"><label>Valor del abono<input name="amount" type="text" inputmode="decimal" data-money="true" required value="${esc(payment.amount)}"></label><label>Fecha<input name="date" type="date" required value="${esc(payment.date)}"></label><label>Nota <small class="muted">(opcional)</small><input name="note" maxlength="120" value="${esc(payment.note||'')}"></label>${buttons}`,'savePayablePaymentEdit(event)')
+}
+function savePayablePaymentEdit(e){
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),p=data.payables.find(x=>x.id===v.pid),amount=cash(v.amount),other=(p.payments||[]).filter(x=>x.id!==v.paymentId),available=num(p.amount)-other.reduce((sum,x)=>sum+num(x.amount),0);
+  if(amount<=0||amount>available)return alert('El abono no puede superar el saldo pendiente.');
+  p.payments=(p.payments||[]).map(x=>x.id===v.paymentId?{...x,amount,date:v.date,note:v.note||''}:x);save();closeModal();render();openPayableDetail(p.id)
+}
+function removePayablePayment(pid,paymentId){
+  const p=data.payables.find(x=>x.id===pid);if(!p||!confirm('¿Eliminar este abono? El saldo pendiente aumentará.'))return;
+  p.payments=(p.payments||[]).filter(x=>x.id!==paymentId);save();closeModal();render();openPayableDetail(p.id)
+}
