@@ -302,3 +302,41 @@ function removeReceivablePayment(rid,pid){
 (function(){
   let style=document.createElement('style');style.textContent='.payment-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}@media(max-width:800px){dialog{width:min(520px,calc(100% - 20px));max-height:calc(100dvh - 24px)}#dialogContent{padding:20px}.payment-row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px 12px;align-items:center}.payment-row .row-info{grid-column:2;grid-row:1}.payment-row .value{grid-column:2;grid-row:2;justify-self:start}.payment-row .payment-actions{grid-column:2;grid-row:3;justify-self:start;justify-content:flex-start}.payment-row .icon{grid-column:1;grid-row:1 / span 3}}';document.head.appendChild(style)
 })();
+
+
+/* Reparación de acciones de abonos: usa el cierre real del diálogo. */
+function paymentAction(action,rid,pid){
+  if(action==='receipt'){closeModal();openReceipt(rid,pid);return}
+  if(action==='edit'){closeModal();editReceivablePayment(rid,pid);return}
+  if(action==='delete')removeReceivablePayment(rid,pid)
+}
+function openReceivablePayment(rid){
+  const r=data.receivables.find(x=>x.id===rid),balance=receivableBalance(r);
+  modal('Registrar abono',`<input type="hidden" name="id" value="${esc(rid)}"><div class="notice"><strong>${esc(r.name)}</strong><br>Saldo pendiente: ${money(balance)}<br><small>Este abono se guarda solo en Por cobrar; no modifica tus ingresos ni movimientos.</small></div><div class="form-grid"><label>Valor del abono<input name="amount" type="text" inputmode="decimal" data-money="true" required placeholder="Ej. 400.000"></label><label>Fecha<input name="date" type="date" required value="${today()}"></label></div><label>Nota <small class="muted">(opcional)</small><input name="note" maxlength="120" placeholder="Ej. Transferencia Nequi"></label>${buttons}`,'saveReceivablePayment(event)')
+}
+function saveReceivablePayment(e){
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),r=data.receivables.find(x=>x.id===v.id),amount=cash(v.amount);
+  if(amount<=0||amount>receivableBalance(r))return alert('El abono no puede superar el saldo pendiente.');
+  const payment={id:id(),amount,date:v.date,note:v.note||''};r.payments=[...(r.payments||[]),payment];save();closeModal();render();openReceipt(r.id,payment.id)
+}
+function openReceivableDetail(rid){
+  const r=data.receivables.find(x=>x.id===rid),payments=(r.payments||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
+  const rows=payments.length?payments.map(p=>`<div class="row payment-row"><div class="icon">✓</div><div class="row-info"><strong>Abono recibido</strong><small>${dateLabel(p.date)}${p.note?' · '+esc(p.note):''}</small></div><span class="value in">+ ${money(p.amount)}</span><div class="payment-actions"><button type="button" class="tiny" onclick="paymentAction('receipt','${r.id}','${p.id}')">Comprobante</button><button type="button" class="tiny" onclick="paymentAction('edit','${r.id}','${p.id}')">Editar</button><button type="button" class="tiny danger" onclick="paymentAction('delete','${r.id}','${p.id}')">Eliminar</button></div></div>`).join(''):empty('Aún no hay abonos registrados.');
+  modal('Historial · '+esc(r.name),`<div class="notice">Total acordado: <strong>${money(r.amount)}</strong><br>Saldo pendiente: <strong>${money(receivableBalance(r))}</strong></div>${rows}<div class="form-actions"><button type="button" class="tiny" onclick="closeModal()">Cerrar</button><button type="button" class="secondary" onclick="paymentAction('receipt','${r.id}','')">Estado de cuenta</button></div>`,'return false')
+}
+function editReceivablePayment(rid,pid){
+  const r=data.receivables.find(x=>x.id===rid),p=(r?.payments||[]).find(x=>x.id===pid);if(!p)return;
+  modal('Editar abono',`<input type="hidden" name="rid" value="${esc(rid)}"><input type="hidden" name="pid" value="${esc(pid)}"><label>Valor del abono<input name="amount" type="text" inputmode="decimal" data-money="true" required value="${esc(p.amount)}"></label><label>Fecha<input name="date" type="date" required value="${esc(p.date)}"></label><label>Nota <small class="muted">(opcional)</small><input name="note" maxlength="120" value="${esc(p.note||'')}"></label>${buttons}`,'saveReceivablePaymentEdit(event)')
+}
+function saveReceivablePaymentEdit(e){
+  e.preventDefault();const v=Object.fromEntries(new FormData(e.target)),r=data.receivables.find(x=>x.id===v.rid),amount=cash(v.amount),other=(r.payments||[]).filter(p=>p.id!==v.pid),available=num(r.amount)-other.reduce((sum,p)=>sum+num(p.amount),0);
+  if(amount<=0||amount>available)return alert('El abono no puede superar el saldo pendiente.');
+  r.payments=(r.payments||[]).map(p=>p.id===v.pid?{...p,amount,date:v.date,note:v.note||''}:p);save();closeModal();render();openReceivableDetail(r.id)
+}
+function removeReceivablePayment(rid,pid){
+  const r=data.receivables.find(x=>x.id===rid);if(!r||!confirm('¿Eliminar este abono? El saldo pendiente aumentará.'))return;
+  r.payments=(r.payments||[]).filter(p=>p.id!==pid);save();closeModal();render();openReceivableDetail(r.id)
+}
+(function(){
+  let style=document.createElement('style');style.textContent='.payment-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.payment-actions .tiny{white-space:nowrap}@media(max-width:800px){.payment-row{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px 12px;align-items:center}.payment-row .row-info{grid-column:2;grid-row:1}.payment-row .value{grid-column:2;grid-row:2;justify-self:start}.payment-row .payment-actions{grid-column:2;grid-row:3;justify-self:start;justify-content:flex-start}.payment-row .icon{grid-column:1;grid-row:1 / span 3}}';document.head.appendChild(style)
+})();
